@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
-  Info,
   Lock,
   LogIn,
   Mail,
   Phone,
   User,
   UserPlus,
-  AlertCircle,
 } from 'lucide-react';
 import { ApexLogo } from './ApexLogo';
 import {
@@ -18,12 +18,14 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
+  updatePassword,
 } from '../services/authService';
 
 function getModeFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
   if (hash === 'signup') return 'signup';
   if (hash === 'forgot-password') return 'forgot';
+  if (hash === 'reset-password') return 'reset';
   return 'login';
 }
 
@@ -33,7 +35,9 @@ function setHashForMode(mode) {
       ? '#/signup'
       : mode === 'forgot'
         ? '#/forgot-password'
-        : '#/login';
+        : mode === 'reset'
+          ? '#/reset-password'
+          : '#/login';
   if (window.location.hash !== target) {
     window.location.hash = target;
   }
@@ -101,8 +105,8 @@ function InputField({
   );
 }
 
-export function AuthPage() {
-  const [mode, setMode] = useState(getModeFromHash);
+export function AuthPage({ initialMode }) {
+  const [mode, setMode] = useState(() => initialMode || getModeFromHash());
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -116,9 +120,14 @@ export function AuthPage() {
   const [signupPassword, setSignupPassword] = useState('');
 
   const [resetEmail, setResetEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
-    if (!window.location.hash) {
+    if (initialMode) {
+      setMode(initialMode);
+      return;
+    }
+    if (!window.location.hash || window.location.hash === '#/dashboard') {
       setHashForMode('login');
     }
     const onHashChange = () => {
@@ -128,7 +137,7 @@ export function AuthPage() {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [initialMode]);
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
@@ -142,7 +151,9 @@ export function AuthPage() {
     setFeedback(null);
     try {
       const result = await action();
-      setFeedback({ type: 'info', text: result.message });
+      if (result?.message) {
+        setFeedback({ type: 'success', text: result.message });
+      }
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -177,6 +188,15 @@ export function AuthPage() {
     runAuthAction(() => requestPasswordReset({ email: resetEmail }));
   };
 
+  const handleNewPasswordSubmit = (e) => {
+    e.preventDefault();
+    runAuthAction(async () => {
+      const res = await updatePassword({ password: newPassword });
+      switchMode('login');
+      return res;
+    });
+  };
+
   const handleGoogleClick = () => {
     runAuthAction(() => signInWithGoogle());
   };
@@ -192,6 +212,8 @@ export function AuthPage() {
     </button>
   );
 
+  const isAuthTabs = mode === 'login' || mode === 'signup';
+
   return (
     <main className="min-h-[calc(100vh-2rem)] flex flex-col items-center justify-center py-8 px-2">
       <div className="w-full max-w-[440px] flex flex-col items-center">
@@ -205,7 +227,7 @@ export function AuthPage() {
         </p>
 
         <section className="w-full mt-7 rounded-2xl bg-[#0f1b35] border border-white/[0.08] shadow-lg overflow-hidden">
-          {mode !== 'forgot' ? (
+          {isAuthTabs ? (
             <div className="grid grid-cols-2 border-b border-white/[0.06]">
               <button
                 type="button"
@@ -243,7 +265,7 @@ export function AuthPage() {
                 Back to Log In
               </button>
               <span className="text-xs font-medium text-slate-400">
-                Reset Password
+                {mode === 'reset' ? 'Set New Password' : 'Reset Password'}
               </span>
             </div>
           )}
@@ -255,19 +277,19 @@ export function AuthPage() {
                 className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs leading-relaxed ${
                   feedback.type === 'error'
                     ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
-                    : 'bg-blue-500/15 border-blue-500/30 text-blue-200'
+                    : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200'
                 }`}
               >
                 {feedback.type === 'error' ? (
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
                 ) : (
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-400" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
                 )}
                 <span>{feedback.text}</span>
               </div>
             )}
 
-            {mode !== 'forgot' && (
+            {isAuthTabs && (
               <>
                 <button
                   type="button"
@@ -293,13 +315,13 @@ export function AuthPage() {
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <InputField
                   id="login-identifier"
-                  label="Email ID / Client ID"
-                  type="text"
+                  label="Email ID"
+                  type="email"
                   value={loginIdentifier}
                   onChange={(e) => setLoginIdentifier(e.target.value)}
-                  placeholder="name@example.com or client-1"
+                  placeholder="name@example.com"
                   icon={Mail}
-                  autoComplete="username"
+                  autoComplete="email"
                 />
 
                 <InputField
@@ -329,7 +351,7 @@ export function AuthPage() {
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold border border-blue-500/40 shadow-md shadow-blue-600/30 transition-all cursor-pointer disabled:opacity-60"
                 >
                   <LogIn className="w-4 h-4" />
-                  Sign In with Email
+                  {submitting ? 'Signing In...' : 'Sign In with Email'}
                 </button>
 
                 <div className="pt-4 border-t border-white/[0.06] text-center text-xs text-slate-400">
@@ -403,7 +425,7 @@ export function AuthPage() {
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold border border-blue-500/40 shadow-md shadow-blue-600/30 transition-all cursor-pointer disabled:opacity-60"
                 >
                   <UserPlus className="w-4 h-4" />
-                  Create Coaching Account
+                  {submitting ? 'Creating Account...' : 'Create Coaching Account'}
                 </button>
 
                 <div className="pt-4 border-t border-white/[0.06] text-center text-xs text-slate-400">
@@ -423,7 +445,7 @@ export function AuthPage() {
               <form onSubmit={handleResetSubmit} className="space-y-4">
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Enter the email address registered with your coaching profile and
-                  we&apos;ll send a password reset link once database auth is connected.
+                  we&apos;ll send you a password reset link.
                 </p>
 
                 <InputField
@@ -442,7 +464,35 @@ export function AuthPage() {
                   disabled={submitting}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold border border-blue-500/40 shadow-md shadow-blue-600/30 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  Send Reset Link
+                  {submitting ? 'Sending Link...' : 'Send Reset Link'}
+                </button>
+              </form>
+            )}
+
+            {mode === 'reset' && (
+              <form onSubmit={handleNewPasswordSubmit} className="space-y-4">
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Enter a new password for your Apex Personal Coaching account.
+                </p>
+
+                <InputField
+                  id="new-password"
+                  label="New Password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="••••••••"
+                  icon={Lock}
+                  autoComplete="new-password"
+                  rightControl={passwordToggle}
+                />
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold border border-blue-500/40 shadow-md shadow-blue-600/30 transition-all cursor-pointer disabled:opacity-60"
+                >
+                  {submitting ? 'Updating...' : 'Update Password'}
                 </button>
               </form>
             )}
