@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AuthPage } from './components/AuthPage';
-import { DashboardPlaceholder } from './components/DashboardPlaceholder';
+import { ClientPortal } from './components/ClientPortal';
 import { supabase } from './lib/supabase';
 import { fetchUserProfile, signOut } from './services/authService';
 
@@ -94,7 +94,7 @@ export default function App() {
 
   if (session?.user) {
     return (
-      <DashboardPlaceholder
+      <ClientPortal
         profile={profile}
         user={session.user}
         onSignOut={handleSignOut}
